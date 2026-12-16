@@ -22,7 +22,7 @@ final class StartMenuUI {
 
         graphics.setColor(new Color(175, 185, 195));
         graphics.setFont(new Font("Arial", Font.PLAIN, 18));
-        drawCenteredText(graphics, "Choose your hero. Find your path.", 265);
+        drawCenteredText(graphics, "Challenge your limits!", 265);
 
         graphics.setColor(new Color(45, 170, 95));
         graphics.fill(START_BUTTON);
