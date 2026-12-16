@@ -32,8 +32,11 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     private static final BufferedImage WIND_SPRITE = SpriteLoader.load("wind.png");
 
     // --- GAME STATES ---
-    private enum GameState { CHAR_SELECT, MAP_SELECT, PLAYING, GAME_OVER, WIN }
-    private GameState currentState = GameState.CHAR_SELECT;
+    private enum GameState { START_MENU, CHAR_SELECT, MAP_SELECT, PLAYING, GAME_OVER, WIN }
+    private GameState currentState = GameState.START_MENU;
+    private final StartMenuUI startMenuUI = new StartMenuUI();
+    private final CharacterSelectionUI characterSelectionUI = new CharacterSelectionUI();
+    private final LevelSelectionUI levelSelectionUI = new LevelSelectionUI();
 
     // --- PLAYER VARIABLES ---
     private int playerX = 50, playerY = 400;
@@ -72,10 +75,6 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     private int currentMapId = 1;
 
     // --- UI BUTTONS ---
-    private Rectangle[] charButtons = new Rectangle[4];
-    private double[] characterCardScale = new double[4];
-    private int hoveredCharacter = -1;
-    private Rectangle[] mapButtons = new Rectangle[11];
     private Rectangle changeCharBtn = new Rectangle(580, 10, 200, 30);
     private Rectangle retryBtn = new Rectangle(250, 300, 300, 50);
     private Rectangle menuBtn = new Rectangle(250, 370, 300, 50);
@@ -87,23 +86,19 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     private boolean runAnimationFrame = false;
 
     public ParkourGame() {
+        this(-1);
+    }
+
+    public ParkourGame(int startingLevel) {
         this.setPreferredSize(new Dimension(WINDOW_WIDTH, WINDOW_HEIGHT));
         this.setBackground(Color.BLACK);
         this.setFocusable(true);
         this.addKeyListener(this);
         this.addMouseListener(this);
         this.addMouseMotionListener(this);
-
-        // Define UI Positions
-        for(int i = 0; i < 4; i++) {
-            charButtons[i] = new Rectangle(50 + (i * 180), 150, 150, 320);
-            characterCardScale[i] = 1.0;
-        }
-        int x = 50, y = 150;
-        for(int i = 0; i < 11; i++) {
-            mapButtons[i] = new Rectangle(x, y, 150, 80);
-            x += 180;
-            if (x > 700) { x = 50; y += 100; }
+        if (startingLevel > 0) {
+            loadMap(startingLevel);
+            currentState = GameState.PLAYING;
         }
     }
 
@@ -135,7 +130,7 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
 
     private void update() {
         updateRunAnimation();
-        updateCharacterCardScale();
+        characterSelectionUI.updateAnimation(currentState == GameState.CHAR_SELECT);
         if (currentState == GameState.PLAYING) {
             updatePhysics();
             updateRain(); 
@@ -143,14 +138,6 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
             checkWinCondition();
             checkDeath();
             updateCooldowns();
-        }
-    }
-
-    private void updateCharacterCardScale() {
-        for (int i = 0; i < characterCardScale.length; i++) {
-            double target = currentState == GameState.CHAR_SELECT && i == hoveredCharacter ? 1.08 : 1.0;
-            characterCardScale[i] += (target - characterCardScale[i]) * 0.18;
-            if (Math.abs(target - characterCardScale[i]) < 0.001) characterCardScale[i] = target;
         }
     }
 
@@ -217,7 +204,7 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
 
         // Initialize rain object pool if empty
         if (rainDrops.isEmpty()) {
-            for(int i = 0; i < 30; i++) { 
+            for(int i = 0; i < 10; i++) {
                  rainDrops.add(new Rectangle(
                     playerX - 400 + visualRandom.nextInt(900), 
                     playerY - 600 - visualRandom.nextInt(800), 
@@ -286,14 +273,26 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     @Override
     public void mousePressed(MouseEvent e) {
         Point click = e.getPoint();
-        if (currentState == GameState.CHAR_SELECT) {
-            for (int i = 0; i < 4; i++) {
-                if (charButtons[i].contains(click)) { selectedCharacter = CharacterFactory.create(i + 1); currentState = GameState.MAP_SELECT; return; }
+        if (currentState == GameState.START_MENU) {
+            if (startMenuUI.isStartClicked(click)) currentState = GameState.CHAR_SELECT;
+        }
+        else if (currentState == GameState.CHAR_SELECT) {
+            if (characterSelectionUI.isSkipClicked(click)) {
+                selectedCharacter = CharacterFactory.create(1);
+                currentState = GameState.MAP_SELECT;
+                return;
+            }
+            int characterId = characterSelectionUI.selectCharacter(click);
+            if (characterId != -1) {
+                selectedCharacter = CharacterFactory.create(characterId);
+                currentState = GameState.MAP_SELECT;
             }
         } 
         else if (currentState == GameState.MAP_SELECT) {
-            for (int i = 0; i < 11; i++) {
-                if (mapButtons[i].contains(click)) { loadMap(i + 1); currentState = GameState.PLAYING; return; }
+            int levelId = levelSelectionUI.getLevelAt(click);
+            if (levelId != -1) {
+                loadMap(levelId);
+                currentState = GameState.PLAYING;
             }
         }
         else if (currentState == GameState.PLAYING) {
@@ -352,19 +351,8 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     @Override public void keyTyped(KeyEvent e) {}
 
     private void updateHoveredCharacter(Point point) {
-        int nextHoveredCharacter = -1;
-        if (currentState == GameState.CHAR_SELECT) {
-            for (int i = 0; i < charButtons.length; i++) {
-                if (charButtons[i].contains(point)) {
-                    nextHoveredCharacter = i;
-                    break;
-                }
-            }
-        }
-        if (hoveredCharacter != nextHoveredCharacter) {
-            hoveredCharacter = nextHoveredCharacter;
-            repaint();
-        }
+        Point selectionPoint = currentState == GameState.CHAR_SELECT ? point : new Point(-1, -1);
+        if (characterSelectionUI.updateHoveredCharacter(selectionPoint)) repaint();
     }
 
     // --- RENDERING ---
@@ -374,71 +362,12 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
         Graphics2D g2d = (Graphics2D) g;
         g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        if (currentState == GameState.CHAR_SELECT) drawCharSelect(g2d);
-        else if (currentState == GameState.MAP_SELECT) drawMapSelect(g2d);
+        if (currentState == GameState.START_MENU) startMenuUI.draw(g2d);
+        else if (currentState == GameState.CHAR_SELECT) characterSelectionUI.draw(g2d);
+        else if (currentState == GameState.MAP_SELECT) levelSelectionUI.draw(g2d);
         else if (currentState == GameState.PLAYING) drawGame(g2d);
         else if (currentState == GameState.WIN) drawWinScreen(g2d);
         else if (currentState == GameState.GAME_OVER) drawGameOverScreen(g2d);
-    }
-
-    private void drawCharSelect(Graphics2D g) {
-        g.setColor(Color.WHITE); g.setFont(new Font("Arial", Font.BOLD, 40)); centerText(g, "CHOOSE YOUR HERO", 100);
-        for(int i = 0; i < 4; i++) {
-            Rectangle bounds = charButtons[i];
-            int cardWidth = (int) Math.round(bounds.width * characterCardScale[i]);
-            int cardHeight = (int) Math.round(bounds.height * characterCardScale[i]);
-            Rectangle btn = new Rectangle(bounds.x - (cardWidth - bounds.width) / 2,
-                    bounds.y - (cardHeight - bounds.height) / 2, cardWidth, cardHeight);
-            Character character = CharacterFactory.create(i + 1);
-            boolean hovered = i == hoveredCharacter;
-            g.setColor(hovered ? new Color(42, 48, 58) : new Color(30, 30, 30));
-            g.fill(btn);
-            g.setColor(hovered ? Color.CYAN : Color.WHITE);
-            g.setStroke(new BasicStroke(hovered ? 3 : 2));
-            g.draw(btn);
-            BufferedImage sprite = character.getSprite(false);
-            if (sprite != null) {
-                drawSprite(g, sprite, btn.x + 16, btn.y + 16, btn.width - 32, 196, 1, 0);
-            } else {
-                g.setColor(character.getColor());
-                g.fillRect(btn.x + (btn.width - 38) / 2, btn.y + 68, 38, 64);
-            }
-            g.setColor(Color.WHITE);
-            g.setFont(new Font("Arial", Font.BOLD, 18));
-            FontMetrics nameMetrics = g.getFontMetrics();
-            g.drawString(character.getName(), btn.x + (btn.width - nameMetrics.stringWidth(character.getName())) / 2,
-                    btn.y + 250);
-            if (hovered) {
-                g.setColor(new Color(205, 215, 225));
-                g.setFont(new Font("Arial", Font.PLAIN, 12));
-                drawCenteredWrappedText(g, character.getDescription(), btn, btn.y + 273, 3);
-            }
-        }
-    }
-
-    private void drawCenteredWrappedText(Graphics2D g, String text, Rectangle bounds, int baseline, int maxLines) {
-        FontMetrics metrics = g.getFontMetrics();
-        int maxWidth = bounds.width - 20;
-        StringBuilder line = new StringBuilder();
-        int lineNumber = 0;
-        for (String word : text.split(" ")) {
-            String candidate = line.length() == 0 ? word : line + " " + word;
-            if (metrics.stringWidth(candidate) > maxWidth && line.length() > 0) {
-                drawCenteredLine(g, metrics, line.toString(), bounds, baseline + lineNumber * 15);
-                lineNumber++;
-                line.setLength(0);
-                if (lineNumber >= maxLines) return;
-            }
-            if (line.length() > 0) line.append(' ');
-            line.append(word);
-        }
-        if (line.length() > 0 && lineNumber < maxLines) {
-            drawCenteredLine(g, metrics, line.toString(), bounds, baseline + lineNumber * 15);
-        }
-    }
-
-    private void drawCenteredLine(Graphics2D g, FontMetrics metrics, String text, Rectangle bounds, int baseline) {
-        g.drawString(text, bounds.x + (bounds.width - metrics.stringWidth(text)) / 2, baseline);
     }
 
     private void drawSprite(Graphics2D graphics, BufferedImage sprite, int x, int y,
@@ -495,29 +424,54 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
         graphics.setComposite(previousComposite);
     }
 
-    private void drawMapSelect(Graphics2D g) {
-        g.setColor(Color.WHITE); g.setFont(new Font("Arial", Font.BOLD, 40)); centerText(g, "SELECT A LEVEL", 80);
-        String[] labels = {"1. Warm Up", "2. Islands", "3. Lava", "4. Hard I", "5. Tunnel", "6. Marathon", "7. Precision", "8. The Wall", "9. Kaizo", "10. Gauntlet", "11. Cup Rain"};
-        for(int i = 0; i < 11; i++) {
-            Rectangle btn = mapButtons[i];
-            g.setColor(i == 10 ? new Color(0, 0, 50) : new Color(40, 40, 40)); g.fill(btn);
-            g.setColor(i == 10 ? Color.CYAN : Color.WHITE); g.setStroke(new BasicStroke(2)); g.draw(btn);
-            g.setFont(new Font("Arial", Font.BOLD, 14));
-            int textX = btn.x + (btn.width - g.getFontMetrics().stringWidth(labels[i]))/2;
-            g.drawString(labels[i], textX, btn.y + 45);
+    private void drawFlashSpeedTrail(Graphics2D graphics, BufferedImage sprite) {
+        Composite previousComposite = graphics.getComposite();
+        for (int trail = 3; trail > 0; trail--) {
+            float alpha = 0.1f + (3 - trail) * 0.08f;
+            graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+            int trailX = playerX - facingDirection * trail * 13;
+            int trailY = playerY + (trail % 2 == 0 ? 3 : 0);
+            if (sprite == null) {
+                graphics.setColor(selectedCharacter.getColor());
+                graphics.fillRoundRect(trailX, trailY, playerWidth, playerHeight, 12, 12);
+            } else {
+                drawSprite(graphics, sprite, trailX, trailY, playerWidth, playerHeight, facingDirection, 0);
+            }
         }
+        graphics.setComposite(previousComposite);
+    }
+
+    private void drawGojoPhaseAura(Graphics2D graphics) {
+        Composite previousComposite = graphics.getComposite();
+        for (int ring = 0; ring < 3; ring++) {
+            float alpha = 0.12f + ring * 0.06f;
+            graphics.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+            graphics.setColor(selectedCharacter.getColor());
+            int inset = 8 - ring * 3;
+            graphics.setStroke(new BasicStroke(3 - ring / 2));
+            graphics.drawOval(playerX - inset, playerY - inset, playerWidth + inset * 2,
+                    playerHeight + inset * 2);
+        }
+        graphics.setComposite(previousComposite);
     }
 
     private void drawGame(Graphics2D g2d) {
         g2d.translate(-camX, -camY);
 
-        if(isGhostMode) { g2d.setColor(new Color(200, 100, 255, 100)); g2d.fillOval(playerX-5, playerY-5, playerWidth+10, playerHeight+10); }
-        if (isDashing && selectedCharacter.getId() == 2) drawJettWindTrail(g2d);
-        if (selectedCharacter.getId() <= 2) drawJumpWind(g2d);
         boolean showJettDashSprite = selectedCharacter.getId() == 2 && jettDashSpriteTimer > 0
             && (isDashing || velY == 0);
         BufferedImage sprite = showJettDashSprite ? selectedCharacter.getDashSprite() : null;
         if (sprite == null) sprite = selectedCharacter.getSprite(velY != 0);
+        if (isGhostMode) drawGojoPhaseAura(g2d);
+        if (selectedCharacter.hasSpeedTrail() && velX != 0 && velY == 0) {
+            drawFlashSpeedTrail(g2d, sprite);
+        }
+        if (isDashing && selectedCharacter.getId() == 2) drawJettWindTrail(g2d);
+        if (selectedCharacter.getId() <= 2) drawJumpWind(g2d);
+        Composite previousComposite = g2d.getComposite();
+        if (isGhostMode) {
+            g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.55f));
+        }
         if (sprite != null) {
             int bounce = velX != 0 && velY == 0 && runAnimationFrame ? 2 : 0;
             drawSprite(g2d, sprite, playerX, playerY,
@@ -526,6 +480,7 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
             g2d.setColor(selectedCharacter.getColor());
             g2d.fillRect(playerX, playerY, playerWidth, playerHeight);
         }
+        g2d.setComposite(previousComposite);
 
         g2d.setColor(Color.LIGHT_GRAY);
         for (Rectangle rect : platforms) {

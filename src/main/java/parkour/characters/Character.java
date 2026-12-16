@@ -33,6 +33,7 @@ public abstract class Character {
     public boolean canDoubleJump() { return doubleJump; }
     public boolean canDash() { return dash; }
     public boolean canUseGhostMode() { return ghostMode; }
+    public boolean hasSpeedTrail() { return false; }
     public BufferedImage getSprite(boolean jumping) { return null; }
     public BufferedImage getDashSprite() { return null; }
 }

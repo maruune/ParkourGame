@@ -1,15 +1,19 @@
 package parkour.characters;
 
 import java.awt.image.BufferedImage;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import javax.imageio.ImageIO;
 
 public final class SpriteLoader {
     private SpriteLoader() { }
 
     public static BufferedImage load(String imageName) {
-        try (InputStream input = SpriteLoader.class.getResourceAsStream("/images/" + imageName)) {
+        try (InputStream input = openImage(imageName)) {
             if (input == null) return null;
             BufferedImage image = ImageIO.read(input);
             if (image == null) return null;
@@ -35,5 +39,13 @@ public final class SpriteLoader {
         } catch (IOException exception) {
             return null;
         }
+    }
+
+    private static InputStream openImage(String imageName) throws IOException {
+        InputStream resource = SpriteLoader.class.getResourceAsStream("/images/" + imageName);
+        if (resource != null) return resource;
+
+        Path imagePath = Paths.get("images", imageName);
+        return Files.isRegularFile(imagePath) ? new FileInputStream(imagePath.toFile()) : null;
     }
 }

@@ -5,26 +5,46 @@ A Java Swing parkour game with four playable characters and eleven procedurally 
 ## Requirements
 
 - JDK 8 or newer
+- Apache Maven 3.6.3 or newer (for Maven commands)
 - Windows for the included `run.bat` launcher
 
 ## Run
 
-From the project root, run:
+Build an executable jar from the project root:
+
+```powershell
+mvn clean package
+java -jar target/parkour-game.jar
+```
+
+To run from Maven without packaging:
+
+```powershell
+mvn compile exec:java
+```
+
+The original Windows launcher is also available:
 
 ```bat
 run.bat
 ```
 
-The script compiles the Java sources into `build/` and starts the game. To compile manually:
+To open one level directly with the default Mario character, set `exec.mainClass` to that level class:
 
 ```powershell
-New-Item -ItemType Directory -Force build | Out-Null
-$sources = Get-ChildItem src/main/java -Recurse -Filter '*.java' | ForEach-Object FullName
-javac -source 8 -target 8 -d build $sources
-New-Item -ItemType Directory -Force build/images | Out-Null
-Copy-Item images/*.png build/images/
-java -cp build parkour.Main
+mvn compile exec:java "-Dexec.mainClass=parkour.levels.level01.Level01"
 ```
+
+Replace `level01.Level01` with the matching package and class for levels 2 through 11.
+
+## Run a screen or level directly
+
+In VS Code, use **Run Java** on the class you want to open:
+
+- `parkour.Main` opens the start menu, followed by character selection and level selection.
+- `parkour.CharacterSelection` opens only the character selection screen.
+- `parkour.LevelSelection` opens only the level selection screen.
+- `parkour.levels.level01.Level01` starts level 1 directly with Mario. The same applies to `Level02` through `Level11` in their matching `levelXX` packages.
 
 ## Controls
 
@@ -61,4 +81,4 @@ src/main/
       level11/Level11.java
 ```
 
-Each character and level has its own class and folder. Shared character attributes and procedural level generation live in their respective base classes.
+Each character and level has its own class and folder. Shared character attributes and level setup live in their respective base classes. Maven packages the image files from `images/` as `/images/` resources in the game jar.

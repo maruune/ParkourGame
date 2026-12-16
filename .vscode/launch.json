@@ -1,0 +1,101 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Run Main (Level Select)",
+            "request": "launch",
+            "mainClass": "parkour.Main",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run Level01",
+            "request": "launch",
+            "mainClass": "parkour.levels.level01.Level01",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run Level02",
+            "request": "launch",
+            "mainClass": "parkour.levels.level02.Level02",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run Level03",
+            "request": "launch",
+            "mainClass": "parkour.levels.level03.Level03",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run Level04",
+            "request": "launch",
+            "mainClass": "parkour.levels.level04.Level04",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run Level05",
+            "request": "launch",
+            "mainClass": "parkour.levels.level05.Level05",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run Level06",
+            "request": "launch",
+            "mainClass": "parkour.levels.level06.Level06",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run Level07",
+            "request": "launch",
+            "mainClass": "parkour.levels.level07.Level07",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run Level08",
+            "request": "launch",
+            "mainClass": "parkour.levels.level08.Level08",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run Level09",
+            "request": "launch",
+            "mainClass": "parkour.levels.level09.Level09",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run Level10",
+            "request": "launch",
+            "mainClass": "parkour.levels.level10.Level10",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Run Level11",
+            "request": "launch",
+            "mainClass": "parkour.levels.level11.Level11",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        }
+    ]
+}

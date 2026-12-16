@@ -10,16 +10,29 @@ public final class Main {
         SwingUtilities.invokeLater(new Runnable() {
             @Override
             public void run() {
-                ParkourGame game = new ParkourGame();
-                JFrame frame = new JFrame("Parkour Legend: Final App");
-                frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-                frame.setResizable(false);
-                frame.add(game);
-                frame.pack();
-                frame.setLocationRelativeTo(null);
-                frame.setVisible(true);
-                game.startGame();
+                showGame(-1);
             }
         });
+    }
+
+    public static void launchLevel(final int levelId) {
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                showGame(levelId);
+            }
+        });
+    }
+
+    private static void showGame(int levelId) {
+        ParkourGame game = levelId > 0 ? new ParkourGame(levelId) : new ParkourGame();
+        JFrame frame = new JFrame("Parkour Legend: Final App");
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setResizable(false);
+        frame.add(game);
+        frame.pack();
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+        game.startGame();
     }
 }
