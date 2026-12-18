@@ -18,6 +18,8 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     // --- GAME CONSTANTS ---
     private static final int WINDOW_WIDTH = 800;
     private static final int WINDOW_HEIGHT = 600;
+    private static final int LARGE_CHARACTER_SPRITE_WIDTH = 70;
+    private static final int LARGE_CHARACTER_SPRITE_HEIGHT = 116;
     private static final int GRAVITY = 1;
     private static final int JUMP_STRENGTH = -17; 
     private static final int FPS = 60;
@@ -29,6 +31,9 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     private static final int DASH_COOLDOWN_DURATION = 15 * FPS;
     private static final int GHOST_DURATION = 120; 
     private static final int JUMP_WIND_DURATION = 18;
+    private static final int LANDING_SPRITE_DURATION = 8;
+    private static final int JETT_LANDING_SPRITE_DURATION = 18;
+    private static final int ROLL_ANIMATION_FRAME_DURATION = FPS * 150 / 1000;
     private static final BufferedImage WIND_SPRITE = SpriteLoader.load("wind.png");
 
     // --- GAME STATES ---
@@ -44,6 +49,7 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     private int velY = 0;
     private int velX = 0;
     private int facingDirection = 1;
+    private boolean isAirborne = false;
     
     // --- CAMERA ---
     private double camX = 0;
@@ -63,6 +69,7 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     private int ghostTimer = 0;           
     private boolean canGhost = true;      
     private int jumpWindTimer = 0;
+    private int landingAnimationTimer = 0;
 
     // --- MAP DATA ---
     private List<Rectangle> platforms = new ArrayList<Rectangle>();
@@ -82,8 +89,8 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     // --- SYSTEM ---
     private Thread gameThread; 
     private Random visualRandom = new Random(); 
-    private int runAnimationTick = 0;
-    private boolean runAnimationFrame = false;
+    private int rollAnimationTick = 0;
+    private int rollAnimationFrame = 0;
 
     public ParkourGame() {
         this(-1);
@@ -129,7 +136,7 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     }
 
     private void update() {
-        updateRunAnimation();
+        updateRollAnimation();
         characterSelectionUI.updateAnimation(currentState == GameState.CHAR_SELECT);
         if (currentState == GameState.PLAYING) {
             updatePhysics();
@@ -141,21 +148,22 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
         }
     }
 
-    private void updateRunAnimation() {
-        if (currentState == GameState.PLAYING && velX != 0 && velY == 0) {
-            runAnimationTick++;
-            if (runAnimationTick >= 8) {
-                runAnimationFrame = !runAnimationFrame;
-                runAnimationTick = 0;
+    private void updateRollAnimation() {
+        if (currentState == GameState.PLAYING && velX != 0 && velY == 0 && !isAirborne) {
+            rollAnimationTick++;
+            if (rollAnimationTick >= ROLL_ANIMATION_FRAME_DURATION) {
+                rollAnimationFrame = (rollAnimationFrame + 1) % 6;
+                rollAnimationTick = 0;
             }
         } else {
-            runAnimationTick = 0;
-            runAnimationFrame = false;
+            rollAnimationTick = 0;
+            rollAnimationFrame = 0;
         }
     }
 
     // --- PHYSICS ENGINE ---
     private void updatePhysics() {
+        boolean wasAirborne = isAirborne;
         if (isDashing) {
             velX = facingDirection * DASH_SPEED; 
         } else if (selectedCharacter.getId() == 3) {
@@ -165,6 +173,7 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
 
         if (isDashing) velY = 0;
         else velY += GRAVITY;
+        if (velY > 0) isAirborne = true;
 
         playerX += velX;
         playerY += velY;
@@ -181,6 +190,11 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
                 if (velY > 0 && playerY + playerHeight - velY <= rect.y) {
                     playerY = rect.y - playerHeight;
                     velY = 0;
+                    isAirborne = false;
+                    if (wasAirborne) {
+                        landingAnimationTimer = selectedCharacter.getId() == 2
+                                ? JETT_LANDING_SPRITE_DURATION : LANDING_SPRITE_DURATION;
+                    }
                     resetJumpAbilities(); 
                 }
                 else if (velY < 0 && playerY - velY >= rect.y + rect.height) {
@@ -232,6 +246,7 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
         if (isGhostMode) { ghostTimer--; if (ghostTimer <= 0) isGhostMode = false; }
         if (jettDashSpriteTimer > 0) jettDashSpriteTimer--;
         if (jumpWindTimer > 0) jumpWindTimer--;
+        if (landingAnimationTimer > 0) landingAnimationTimer--;
     }
 
     private void updateCamera() {
@@ -272,6 +287,7 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     // --- INPUT HANDLING ---
     @Override
     public void mousePressed(MouseEvent e) {
+        requestFocusInWindow();
         Point click = e.getPoint();
         if (currentState == GameState.START_MENU) {
             if (startMenuUI.isStartClicked(click)) currentState = GameState.CHAR_SELECT;
@@ -312,12 +328,14 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
             if (key == KeyEvent.VK_LEFT || key == KeyEvent.VK_A) { velX = -speed; facingDirection = -1; }
             if (key == KeyEvent.VK_RIGHT || key == KeyEvent.VK_D) { velX = speed; facingDirection = 1; }
             if (key == KeyEvent.VK_SPACE || key == KeyEvent.VK_W || key == KeyEvent.VK_UP) {
-                if (velY == 0) {
+                if (velY == 0 && !isAirborne) {
                     velY = JUMP_STRENGTH;
+                    isAirborne = true;
                     if (selectedCharacter.getId() <= 2) jumpWindTimer = JUMP_WIND_DURATION;
                 }
                 else if (selectedCharacter.canDoubleJump() && canDoubleJump) {
                     velY = JUMP_STRENGTH;
+                    isAirborne = true;
                     canDoubleJump = false;
                     if (selectedCharacter.getId() <= 2) jumpWindTimer = JUMP_WIND_DURATION;
                 }
@@ -379,11 +397,39 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
         int drawWidth = (int) Math.round(sprite.getWidth() * scale);
         int drawHeight = (int) Math.round(sprite.getHeight() * scale);
         int drawX = x + (width - drawWidth) / 2;
-        int drawY = y + (height - drawHeight) / 2 + verticalOffset;
+        int drawY = y + height - drawHeight + verticalOffset;
         spriteGraphics.translate(drawX + (direction < 0 ? drawWidth : 0), drawY);
         if (direction < 0) spriteGraphics.scale(-1, 1);
         spriteGraphics.drawImage(sprite, 0, 0, drawWidth, drawHeight, null);
         spriteGraphics.dispose();
+    }
+
+    private void drawFakerWheelRotation(Graphics2D graphics, int x, int y, int width, int height,
+            int direction, int frame, int tick) {
+        int centerX = x + (direction < 0 ? width * 77 / 100 : width * 23 / 100);
+        int centerY = y + height * 71 / 100;
+        int radius = width * 24 / 100;
+        Graphics2D wheelGraphics = (Graphics2D) graphics.create();
+        wheelGraphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON);
+        wheelGraphics.setColor(new Color(12, 12, 14));
+        wheelGraphics.fillOval(centerX - radius + 2, centerY - radius + 2,
+                (radius - 2) * 2, (radius - 2) * 2);
+        wheelGraphics.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND,
+                BasicStroke.JOIN_ROUND));
+        double framePosition = frame + tick / (double) ROLL_ANIMATION_FRAME_DURATION;
+        double rotation = Math.PI * 2 * framePosition / 6;
+        for (int spoke = 0; spoke < 8; spoke++) {
+            double angle = rotation + Math.PI * 2 * spoke / 8;
+            int endX = centerX + (int) Math.round(Math.cos(angle) * (radius - 3));
+            int endY = centerY + (int) Math.round(Math.sin(angle) * (radius - 3));
+            wheelGraphics.setColor(spoke % 2 == 0
+                    ? new Color(205, 55, 45) : new Color(180, 185, 190));
+            wheelGraphics.drawLine(centerX, centerY, endX, endY);
+        }
+        wheelGraphics.setColor(new Color(205, 205, 205));
+        wheelGraphics.fillOval(centerX - 2, centerY - 2, 4, 4);
+        wheelGraphics.dispose();
     }
 
     private void drawRotatedSprite(Graphics2D graphics, BufferedImage sprite, int centerX, int centerY,
@@ -458,10 +504,22 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     private void drawGame(Graphics2D g2d) {
         g2d.translate(-camX, -camY);
 
+        boolean jettFallingOutOfMap = selectedCharacter.getId() == 2 && velY > 0
+                && playerY + playerHeight >= camY + WINDOW_HEIGHT;
         boolean showJettDashSprite = selectedCharacter.getId() == 2 && jettDashSpriteTimer > 0
-            && (isDashing || velY == 0);
+            && !jettFallingOutOfMap
+            && (isDashing || (velY == 0 && landingAnimationTimer == 0));
         BufferedImage sprite = showJettDashSprite ? selectedCharacter.getDashSprite() : null;
-        if (sprite == null) sprite = selectedCharacter.getSprite(velY != 0);
+        if (sprite == null) {
+            if (velY < 0 || (isAirborne && velY == 0)) sprite = selectedCharacter.getSprite(true);
+            else if (velY > 0 && selectedCharacter.getId() == 2 && !jettFallingOutOfMap) {
+                sprite = selectedCharacter.getSprite(true);
+            }
+            else if (velY > 0) sprite = selectedCharacter.getFallingSprite();
+            else if (landingAnimationTimer > 0) sprite = selectedCharacter.getLandingSprite();
+            else if (velX != 0) sprite = selectedCharacter.getRollingSprite(rollAnimationFrame);
+            else sprite = selectedCharacter.getSprite(false);
+        }
         if (isGhostMode) drawGojoPhaseAura(g2d);
         if (selectedCharacter.hasSpeedTrail() && velX != 0 && velY == 0) {
             drawFlashSpeedTrail(g2d, sprite);
@@ -472,13 +530,25 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
         if (isGhostMode) {
             g2d.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.55f));
         }
+        int spriteWidth = selectedCharacter.getId() <= 2
+                ? LARGE_CHARACTER_SPRITE_WIDTH : playerWidth;
+        int spriteHeight = selectedCharacter.getId() <= 2
+                ? LARGE_CHARACTER_SPRITE_HEIGHT : playerHeight;
+        int spriteX = playerX - (spriteWidth - playerWidth) / 2;
+        int spriteY = playerY - (spriteHeight - playerHeight);
         if (sprite != null) {
-            int bounce = velX != 0 && velY == 0 && runAnimationFrame ? 2 : 0;
-            drawSprite(g2d, sprite, playerX, playerY,
-                    playerWidth, playerHeight, facingDirection, -bounce);
+            int bounce = selectedCharacter.getId() != 1 && velX != 0 && velY == 0
+                    && rollAnimationFrame % 2 == 1 ? 2 : 0;
+            drawSprite(g2d, sprite, spriteX, spriteY,
+                    spriteWidth, spriteHeight, facingDirection, -bounce);
+            if (selectedCharacter.getId() == 1 && velX != 0 && velY == 0
+                    && !isAirborne && landingAnimationTimer == 0) {
+                drawFakerWheelRotation(g2d, spriteX, spriteY, spriteWidth, spriteHeight,
+                        facingDirection, rollAnimationFrame, rollAnimationTick);
+            }
         } else {
             g2d.setColor(selectedCharacter.getColor());
-            g2d.fillRect(playerX, playerY, playerWidth, playerHeight);
+            g2d.fillRect(spriteX, spriteY, spriteWidth, spriteHeight);
         }
         g2d.setComposite(previousComposite);
 
@@ -541,8 +611,10 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
         rainDrops.clear();
         playerX = 50; playerY = 400; camX = 0; camY = 0;
         velX = 0; velY = 0;
+        isAirborne = false;
         resetJumpAbilities(); isGhostMode = false; isDashing = false;
         canDash = true; dashCooldownTimer = 0; jettDashSpriteTimer = 0; jumpWindTimer = 0;
+        landingAnimationTimer = 0; rollAnimationTick = 0; rollAnimationFrame = 0;
         currentMapId = mapId; deathMessage = "YOU DIED"; 
         currentLevel = LevelFactory.create(mapId);
         platforms = currentLevel.getPlatforms();

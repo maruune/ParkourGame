@@ -10,6 +10,14 @@ A Java Swing parkour game with four playable characters and eleven procedurally 
 
 ## Run
 
+On Windows, run the complete game from the project folder with:
+
+```bat
+run.bat
+```
+
+The launcher compiles the game, copies its image assets, and opens the full game. It requires JDK 8 or newer; set `JAVA_HOME` or add the JDK's `bin` folder to `PATH`.
+
 Build an executable jar from the project root:
 
 ```powershell
@@ -23,13 +31,7 @@ To run from Maven without packaging:
 mvn compile exec:java
 ```
 
-The original Windows launcher is also available:
-
-```bat
-run.bat
-```
-
-To open one level directly with the default Mario character, set `exec.mainClass` to that level class:
+To open one level directly with the default Faker character, set `exec.mainClass` to that level class:
 
 ```powershell
 mvn compile exec:java "-Dexec.mainClass=parkour.levels.level01.Level01"
@@ -44,7 +46,7 @@ In VS Code, use **Run Java** on the class you want to open:
 - `parkour.Main` opens the start menu, followed by character selection and level selection.
 - `parkour.CharacterSelection` opens only the character selection screen.
 - `parkour.LevelSelection` opens only the level selection screen.
-- `parkour.levels.level01.Level01` starts level 1 directly with Mario. The same applies to `Level02` through `Level11` in their matching `levelXX` packages.
+- `parkour.levels.level01.Level01` starts level 1 directly with Faker. The same applies to `Level02` through `Level11` in their matching `levelXX` packages.
 
 ## Controls
 
@@ -57,10 +59,16 @@ In VS Code, use **Run Java** on the class you want to open:
 
 ```text
 images/
-  MarioStand.png
-  MarioJump.png
+  faker1.png ... faker6.png
+  faker jump.png
+  faker drop1.png
+  faker drop2.png
   JettStand.png
   JettJump.png
+  JettDash.png
+  jett walk1.png ... jett walk6.png
+  jett fall.png
+  jett land.png
 src/main/
   java/parkour/
     Main.java
@@ -69,7 +77,7 @@ src/main/
       Character.java
       CharacterFactory.java
       SpriteLoader.java
-      mario/Mario.java
+      faker/Faker.java
       jett/Jett.java
       flash/Flash.java
       gojo/Gojo.java

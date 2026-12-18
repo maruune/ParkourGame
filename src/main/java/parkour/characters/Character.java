@@ -35,5 +35,8 @@ public abstract class Character {
     public boolean canUseGhostMode() { return ghostMode; }
     public boolean hasSpeedTrail() { return false; }
     public BufferedImage getSprite(boolean jumping) { return null; }
+    public BufferedImage getRollingSprite(int frame) { return getSprite(false); }
+    public BufferedImage getFallingSprite() { return getSprite(true); }
+    public BufferedImage getLandingSprite() { return getSprite(false); }
     public BufferedImage getDashSprite() { return null; }
 }
