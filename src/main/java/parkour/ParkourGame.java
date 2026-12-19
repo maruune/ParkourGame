@@ -42,6 +42,10 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     private final StartMenuUI startMenuUI = new StartMenuUI();
     private final CharacterSelectionUI characterSelectionUI = new CharacterSelectionUI();
     private final LevelSelectionUI levelSelectionUI = new LevelSelectionUI();
+    private final AudioSettingsUI audioSettingsUI = new AudioSettingsUI();
+    private final GameAudio gameAudio = new GameAudio();
+    private boolean audioSettingsOpen;
+    private boolean audioPreviewErrorShown;
 
     // --- PLAYER VARIABLES ---
     private int playerX = 50, playerY = 400;
@@ -138,7 +142,7 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     private void update() {
         updateRollAnimation();
         characterSelectionUI.updateAnimation(currentState == GameState.CHAR_SELECT);
-        if (currentState == GameState.PLAYING) {
+        if (currentState == GameState.PLAYING && !audioSettingsOpen) {
             updatePhysics();
             updateRain(); 
             updateCamera();
@@ -289,17 +293,40 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
     public void mousePressed(MouseEvent e) {
         requestFocusInWindow();
         Point click = e.getPoint();
+        if (audioSettingsUI.isSettingsButtonClicked(click)) {
+            audioSettingsOpen = !audioSettingsOpen;
+            audioSettingsUI.endSliderDrag();
+            if (audioSettingsOpen) updateHoveredCharacter(new Point(-1, -1));
+            repaint();
+            return;
+        }
+        if (audioSettingsOpen) {
+            if (audioSettingsUI.isCloseButtonClicked(click)) {
+                audioSettingsOpen = false;
+                audioSettingsUI.endSliderDrag();
+            } else {
+                try {
+                    audioSettingsUI.beginSliderDrag(click, gameAudio);
+                } catch (java.io.IOException exception) {
+                    showAudioPreviewError(exception);
+                }
+            }
+            repaint();
+            return;
+        }
         if (currentState == GameState.START_MENU) {
             if (startMenuUI.isStartClicked(click)) currentState = GameState.CHAR_SELECT;
         }
         else if (currentState == GameState.CHAR_SELECT) {
             if (characterSelectionUI.isSkipClicked(click)) {
+                fadeOutFakerPreview();
                 selectedCharacter = CharacterFactory.create(1);
                 currentState = GameState.MAP_SELECT;
                 return;
             }
             int characterId = characterSelectionUI.selectCharacter(click);
             if (characterId != -1) {
+                fadeOutFakerPreview();
                 selectedCharacter = CharacterFactory.create(characterId);
                 currentState = GameState.MAP_SELECT;
             }
@@ -322,6 +349,7 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
 
     @Override
     public void keyPressed(KeyEvent e) {
+        if (audioSettingsOpen) return;
         int key = e.getKeyCode();
         if (currentState == GameState.PLAYING) {
             int speed = selectedCharacter.getMoveSpeed();
@@ -361,16 +389,59 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
         }
     }
     @Override public void mouseClicked(MouseEvent e) {}
-    @Override public void mouseReleased(MouseEvent e) {}
+    @Override public void mouseReleased(MouseEvent e) { audioSettingsUI.endSliderDrag(); }
     @Override public void mouseEntered(MouseEvent e) {}
-    @Override public void mouseExited(MouseEvent e) { updateHoveredCharacter(e.getPoint()); }
-    @Override public void mouseDragged(MouseEvent e) { updateHoveredCharacter(e.getPoint()); }
-    @Override public void mouseMoved(MouseEvent e) { updateHoveredCharacter(e.getPoint()); }
+    @Override public void mouseExited(MouseEvent e) {
+        if (!audioSettingsOpen) updateHoveredCharacter(e.getPoint());
+    }
+    @Override public void mouseDragged(MouseEvent e) {
+        if (audioSettingsOpen) {
+            try {
+                audioSettingsUI.dragSlider(e.getPoint(), gameAudio);
+            } catch (java.io.IOException exception) {
+                showAudioPreviewError(exception);
+            }
+            repaint();
+        } else {
+            updateHoveredCharacter(e.getPoint());
+        }
+    }
+    @Override public void mouseMoved(MouseEvent e) {
+        if (!audioSettingsOpen) updateHoveredCharacter(e.getPoint());
+    }
     @Override public void keyTyped(KeyEvent e) {}
 
     private void updateHoveredCharacter(Point point) {
         Point selectionPoint = currentState == GameState.CHAR_SELECT ? point : new Point(-1, -1);
-        if (characterSelectionUI.updateHoveredCharacter(selectionPoint)) repaint();
+        if (characterSelectionUI.updateHoveredCharacter(selectionPoint)) {
+            if (currentState == GameState.CHAR_SELECT
+                    && characterSelectionUI.getHoveredCharacterId() == 1) {
+                try {
+                    gameAudio.playFakerPreview();
+                } catch (java.io.IOException exception) {
+                    showAudioPreviewError(exception);
+                }
+            } else if (currentState == GameState.CHAR_SELECT) {
+                fadeOutFakerPreview();
+            }
+            repaint();
+        }
+    }
+
+    private void fadeOutFakerPreview() {
+        try {
+            gameAudio.fadeOutFakerPreview();
+        } catch (java.io.IOException exception) {
+            showAudioPreviewError(exception);
+        }
+    }
+
+    private void showAudioPreviewError(Exception exception) {
+        if (audioPreviewErrorShown) return;
+        audioPreviewErrorShown = true;
+        JOptionPane.showMessageDialog(this,
+                "Faker music preview could not be played.\n" + exception.getMessage(),
+                "Audio playback unavailable", JOptionPane.ERROR_MESSAGE);
     }
 
     // --- RENDERING ---
@@ -386,6 +457,8 @@ public class ParkourGame extends JPanel implements Runnable, KeyListener, MouseL
         else if (currentState == GameState.PLAYING) drawGame(g2d);
         else if (currentState == GameState.WIN) drawWinScreen(g2d);
         else if (currentState == GameState.GAME_OVER) drawGameOverScreen(g2d);
+        audioSettingsUI.drawSettingsButton(g2d);
+        if (audioSettingsOpen) audioSettingsUI.drawPanel(g2d, gameAudio);
     }
 
     private void drawSprite(Graphics2D graphics, BufferedImage sprite, int x, int y,

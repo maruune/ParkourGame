@@ -54,6 +54,8 @@ In VS Code, use **Run Java** on the class you want to open:
 - Jump: `W`, `Up`, or `Space`
 - Character ability: `Shift` (Jett's dash cooldown is 15 seconds)
 - Select characters and levels and use the on-screen buttons with the mouse
+- Open **Settings** in-game to adjust overall, music, and sound-effect volume from 0 to 100
+- Hover over Faker in character selection to preview `faker_music.m4a`; leaving the card or choosing a character fades it out (Windows media playback required)
 
 ## Project layout
 

@@ -56,6 +56,10 @@ final class CharacterSelectionUI {
         return true;
     }
 
+    int getHoveredCharacterId() {
+        return hoveredCharacter + 1;
+    }
+
     void updateAnimation(boolean active) {
         for (int i = 0; i < cardScales.length; i++) {
             double target = active && i == hoveredCharacter ? 1.08 : 1.0;

@@ -34,6 +34,13 @@ if exist images (
         goto :error
     )
 )
+if exist src\main\resources (
+    xcopy /E /I /Y src\main\resources build\ >nul
+    if errorlevel 1 (
+        echo Could not copy the game resources into the build folder.
+        goto :error
+    )
+)
 
 "%JAVA%" -cp build parkour.Main
 if errorlevel 1 (
